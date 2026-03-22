@@ -34,15 +34,12 @@ export function createClient() {
 
   if (browserClient) return browserClient;
 
-  console.log('Supabase Client Init', { 
-    hasUrl: !!process.env.NEXT_PUBLIC_SUPABASE_URL, 
-    hasKey: !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY 
-  });
-
-  browserClient = createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-  )
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+  const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  
+  console.log('Initializing Supabase Client with:', { url: supabaseUrl, keyPrefix: supabaseKey?.substring(0, 10) + '...' });
+  
+  browserClient = createBrowserClient(supabaseUrl, supabaseKey)
   
   return browserClient;
 }

@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     bio TEXT,
     linkedin_url TEXT,
     github_url TEXT,
+    education TEXT,
     is_profile_completed BOOLEAN DEFAULT FALSE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
@@ -86,36 +87,29 @@ CREATE POLICY "Users can update their received messages"
 
 -- ==================== SAMPLE USERS ====================
 
--- Create STAFF user
+-- 1. Official Staff Account (staff0082@gmail.com / staff123)
+-- This was created via the Admin API, but added here for schema reference
 INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 VALUES (
-  '11111111-1111-1111-1111-111111111111',
-  'staff@example.com',
-  crypt('password123', gen_salt('bf')),
+  '82828282-8282-8282-8282-828282828282', -- Placeholder ID, will be upserted if exists
+  'staff0082@gmail.com',
+  crypt('staff123', gen_salt('bf')),
   NOW(),
   '{"provider":"email","providers":["email"]}',
   '{"role":"staff"}',
   NOW(),
   NOW()
-) ON CONFLICT (id) DO UPDATE SET 
-  encrypted_password = crypt('password123', gen_salt('bf')),
+) ON CONFLICT (email) DO UPDATE SET 
+  encrypted_password = crypt('staff123', gen_salt('bf')),
   email_confirmed_at = NOW();
 
--- Create STAFF profile
-INSERT INTO profiles (id, full_name, photo_url, role, department, bio, is_profile_completed, created_at, updated_at)
-VALUES (
-  '11111111-1111-1111-1111-111111111111',
-  'Staff Admin',
-  'https://ui-avatars.com/api/?name=Staff+Admin&background=0D8ABC&color=fff',
-  'staff',
-  'Career Services',
-  'Career counselor helping students connect with opportunities',
-  true,
-  NOW(),
-  NOW()
-) ON CONFLICT (id) DO UPDATE SET 
+-- 2. Staff profile
+INSERT INTO profiles (id, full_name, role, is_profile_completed, created_at, updated_at)
+SELECT id, 'Official Staff', 'staff', true, NOW(), NOW()
+FROM auth.users WHERE email = 'staff0082@gmail.com'
+ON CONFLICT (id) DO UPDATE SET 
   role = 'staff',
-  full_name = 'Staff Admin',
+  full_name = 'Official Staff',
   is_profile_completed = true;
 
 -- Create STUDENT user

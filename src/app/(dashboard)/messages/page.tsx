@@ -57,9 +57,25 @@ export default function MessagesPage() {
       let contactsData: any[] = [];
       
       if (currentProfile?.role === 'staff') {
-         // Staff can see all completed students
-         const { data: allStudents } = await supabase.from('profiles').select('*').eq('role', 'student').eq('is_profile_completed', true);
-         contactsData = allStudents || [];
+         // Staff can ONLY see students they have an accepted connection with
+         const { data: accepted } = await supabase
+          .from('connections')
+          .select(`
+            requester:profiles!connections_requester_id_fkey(*),
+            receiver:profiles!connections_receiver_id_fkey(*)
+          `)
+          .eq('status', 'accepted')
+          .or(`requester_id.eq.${user.id},receiver_id.eq.${user.id}`);
+
+          if (accepted) {
+            contactsData = (accepted as any[]).map((conn: any) => {
+              const req = Array.isArray(conn.requester) ? conn.requester[0] : conn.requester;
+              const rec = Array.isArray(conn.receiver) ? conn.receiver[0] : conn.receiver;
+              return req.id === user.id ? rec : req;
+            });
+            // Filter to only include students (just in case there are staff-to-staff connections)
+            contactsData = contactsData.filter(c => c && c.role === 'student');
+          }
       } else {
          // Students see accepted connections + staff who have messaged them
          const { data: accepted } = await supabase
@@ -115,10 +131,30 @@ export default function MessagesPage() {
         
         // If not found in contacts (e.g. staff viewing a specific student direct from search)
         if (!chatUser) {
-           const { data: directUser } = await supabase.from('profiles').select('*').eq('id', initialUserId).single();
+            const { data: directUser } = await supabase.from('profiles').select('*').eq('id', initialUserId).single();
            if (directUser) {
-             chatUser = directUser;
-             setConversations(prev => [chatUser, ...prev]);
+              // If current user is staff, verify they have an accepted connection
+              if (currentProfile?.role === 'staff') {
+                const { data: connection } = await supabase
+                  .from('connections')
+                  .select('status')
+                  .eq('status', 'accepted')
+                  .or(`and(requester_id.eq.${user.id},receiver_id.eq.${initialUserId}),and(requester_id.eq.${initialUserId},receiver_id.eq.${user.id})`)
+                  .single();
+                
+                if (connection) {
+                  chatUser = directUser;
+                  setConversations(prev => [chatUser, ...prev]);
+                } else {
+                  console.warn('Staff attempted to message unconnected student');
+                  // Optional: redirect or show message
+                }
+              } else {
+                // Student can message anyone who has messaged them or they are connected to
+                // For simplicity, we trust the contacts list but allow direct if found
+                chatUser = directUser;
+                setConversations(prev => [chatUser, ...prev]);
+              }
            }
         }
         

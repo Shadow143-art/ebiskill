@@ -23,11 +23,11 @@ export default function StudentProfilePage() {
   useEffect(() => {
     async function fetchStudent() {
       try {
-        const { data, error: fetchError } = await supabase
-          .from('profiles')
-          .select('*')
-          .eq('id', id)
-          .single();
+      const { data, error: fetchError } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', id)
+        .single();
 
         if (fetchError) throw fetchError;
         setStudent(data);

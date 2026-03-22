@@ -18,7 +18,7 @@ export default function StaffDashboard() {
   const supabase = createClient();
   const router = useRouter();
 
-  // Load students by default
+  // Load students and their connection status
   const searchUsers = async () => {
     setLoading(true);
     setError(null);
@@ -39,17 +39,28 @@ export default function StaffDashboard() {
         queryBuilder = queryBuilder.ilike('department', `%${department}%`);
       }
       if (skill) {
-        // Contains operator for arrays
         queryBuilder = queryBuilder.contains('skills', [skill]);
       }
 
-      const { data, error: searchError } = await queryBuilder.limit(20);
-
+      const { data: profiles, error: searchError } = await queryBuilder.limit(20);
       if (searchError) throw searchError;
-      
-      // Staff generally don't "Connect", they can straight up message students or view them
-      // Assuming for this app Staff can just message them directly if they want
-      const formattedData = (data as any[]).map((u: any) => ({ ...u, connectionStatus: 'accepted' }));
+
+      // Fetch connections for the current staff member
+      const { data: connections, error: connError } = await supabase
+        .from('connections')
+        .select('receiver_id, status')
+        .eq('requester_id', user.id);
+
+      if (connError) throw connError;
+
+      // Map connection status to profiles
+      const formattedData = (profiles as any[]).map((u: any) => {
+        const conn = connections?.find((c: any) => c.receiver_id === u.id);
+        return { 
+          ...u, 
+          connectionStatus: conn ? conn.status : 'none' 
+        };
+      });
       
       setUsers(formattedData || []);
     } catch (err: any) {
@@ -63,6 +74,31 @@ export default function StaffDashboard() {
     searchUsers();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleConnect = async (studentId: string) => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { error } = await supabase
+        .from('connections')
+        .insert({
+          requester_id: user.id,
+          receiver_id: studentId,
+          status: 'pending'
+        });
+
+      if (error) throw error;
+      
+      // Update local state to show pending
+      setUsers(prev => prev.map(u => 
+        u.id === studentId ? { ...u, connectionStatus: 'pending' } : u
+      ));
+    } catch (err: any) {
+      console.error('Error connecting:', err);
+      alert('Failed to send connection request');
+    }
+  };
 
   const handleMessage = (userId: string) => {
     router.push(`/messages?user=${userId}`);
@@ -129,6 +165,7 @@ export default function StaffDashboard() {
               <UserCard 
                 user={user} 
                 connectionStatus={user.connectionStatus}
+                onConnect={handleConnect}
                 onMessage={handleMessage}
                 onViewProfile={(userId) => router.push(`/staff/student/${userId}`)}
               />
